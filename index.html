@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  台語翻譯系統（華語 → 台語漢字＋台語羅馬字）
+  台語翻譯系統（華語 → 台語漢字＋台語羅馬字；v37 起台語漢字可直接輸入，反向翻譯成華語）
   © 2026 詹宗龍（臺中明道中學）保留一切權利。
   作者：詹宗龍｜宗龍的台語課 https://sites.google.com/ms.mingdao.edu.tw/tsiam
   授權來源：辭典資料、例句與發音錄音取自教育部《臺灣台語常用詞辭典》（https://sutian.moe.edu.tw/，CC BY-NC-ND 2.5 TW），著作權屬教育部。
@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="author" content="詹宗龍（臺中明道中學）">
 <meta name="copyright" content="© 2026 詹宗龍（臺中明道中學）保留一切權利">
-<meta name="description" content="台語翻譯系統：輸入華語，同時產生台語漢字與台語羅馬字（臺羅），可逐詞換說法、聽發音。">
+<meta name="description" content="台語翻譯系統：輸入華語，同時產生台語漢字與台語羅馬字（臺羅），可逐詞換說法、聽發音；也能輸入台文反向翻譯成華語。">
 <title>台語翻譯系統</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFD400'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23111' font-family='sans-serif' font-weight='700'%3E翻%3C/text%3E%3C/svg%3E">
 <style>
@@ -51,6 +51,11 @@ button:active{transform:translateY(1px)}
 .out{min-height:70px;font-size:24px;padding:12px;border-radius:10px;background:var(--g2);border:2px dashed #bbb;word-break:break-word;white-space:pre-wrap}
 .out.tl{font-family:"Charis SIL","Gentium Plus","Noto Serif","Times New Roman",serif;font-size:22px}
 .out:empty::before{content:attr(data-ph);color:#999;font-size:16px}
+/* v37：台語漢字框可直接輸入台文，反向翻譯華語＋臺羅 */
+.out[contenteditable]{cursor:text;background:var(--white);border:2px solid #888}
+.out[contenteditable]:focus{outline:none;border-color:var(--black);box-shadow:0 0 0 4px var(--yellow)}
+button.rev{background:var(--yellow);color:var(--black);border-color:var(--black);font-weight:700;white-space:nowrap}
+
 .note{font-size:13px;color:var(--muted);margin-top:6px}
 .badge{display:inline-block;background:var(--black);color:var(--yellow);border-radius:6px;padding:0 8px;font-size:13px;margin-left:4px}
 .toggle{display:inline-flex;border:2px solid var(--black);border-radius:10px;overflow:hidden}
@@ -156,12 +161,14 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
   <div class="grid2">
     <section class="card">
       <h2><span class="tag">2</span>台語漢字 <span id="memo"></span></h2>
-      <div class="out" id="outHan" data-ph="翻譯結果會出現佇遮"></div>
+      <div class="out" id="outHan" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="台語漢字（會使直接輸入台文）" data-ph="翻譯結果會出現佇遮；嘛會使直接輸入台文"></div>
       <div class="row">
+        <button class="rev" id="rev" title="用台語漢字反向翻譯做華語，臺羅仝時更新（快速鍵 Enter）">⇅ 反向翻譯華語</button>
         <button class="dark" id="copyHan">📋 複製台語漢字</button>
         <button type="button" class="it-play" id="itPlay" title="用意傳科技「媠聲」合成整句語音，在本頁播放">🔊 聽語音</button>
         <a class="it-dl" id="itDl" href="#" rel="noopener" title="下載語音 MP3（意傳）" aria-label="下載語音 MP3（意傳）"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </div>
+      <p class="note">台語漢字框會使直接改抑是輸入台文，臺羅會隨時更新；揤「反向翻譯華語」，華語框嘛會換。</p>
       <p class="note">語音的來源是意傳免費的展示服務，一分鐘上濟會使合成 3 句。超過的時，會跳出「請小等一下才閣試」的提示，等一分鐘才閣揤就好。仝一句重複揤「聽語音」，袂閣算一擺。</p>
     </section>
     <section class="card">
@@ -219,7 +226,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var SAMPLES = ['我們一起去公園玩好不好？', '今天天氣很好，我想要去海邊。', '媽媽在廚房煮飯，爸爸在看電視。', '你吃飽了嗎？', '這個多少錢？太貴了！', '我不知道他為什麼生氣。'];
-  var cur = null, mode = 'mark', useMemory = true;
+  var cur = null, mode = 'mark', useMemory = true, hanLock = false;
 
   TaigiMT.init(window.TAIGI_DICT); window.TAIGI_DICT = null;
   $('go').disabled = false; $('go').textContent = '翻譯 ▶';
@@ -266,7 +273,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
     if (!cur) return;
     var han = cur.han, tl = cur.tl;
     if (useMemory && cur.memory) { han = cur.memory[1]; tl = cur.memory[2] || TaigiMT.romanize(han); }
-    $('outHan').textContent = han;
+    if (!hanLock) $('outHan').textContent = han;
     $('outTL').textContent = tlText(tl);
     $('memo').innerHTML = (cur.memory ? '<span class="badge" style="cursor:pointer" id="memoBtn" title="切換">' +
       (useMemory ? '教育部辭典例句 ⇄' : '逐詞翻譯 ⇄') + '</span>' : '');
@@ -282,7 +289,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
       box.appendChild(d);
     });
     // 愛台語網友講法參考：跨好幾個詞的詞組（觸控螢幕、知了…）只顯示、不改翻譯
-    var hints = TaigiMT.itaigiHints($('src').value, cur.tokens);
+    var hints = cur.rev ? [] : TaigiMT.itaigiHints($('src').value, cur.tokens);
     $('itHint').hidden = !hints.length;
     $('itHint').innerHTML = hints.length ? '<b>愛台語網友講法參考</b>（未經教育部審訂，請斟酌）：' + hints.map(function (h) {
       return '<span>' + esc(h[0]) + ' → ' + h[1].map(function (c) { return esc(c[0]) + (c[1] ? ' <i>' + esc(tlText(c[1])) + '</i>' : ''); }).join('／') + '</span>';
@@ -345,7 +352,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
   function setTok(i, tg, src) {
     var t = cur.tokens[i]; t.tg = tg; t.src = src;
     if (!t.alts.some(function (a) { return a.tg === tg; })) t.alts.push({ tg: tg, src: src });
-    var mem = cur.memory; cur = TaigiMT.finish(cur.tokens, mem);
+    var mem = cur.memory, rv = cur.rev, zh = cur.zh; cur = TaigiMT.finish(cur.tokens, mem); cur.rev = rv; cur.zh = zh;
     useMemory = false; closeMenu(); render();
   }
 
@@ -359,6 +366,32 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
 
   $('go').onclick = run;
   $('clear').onclick = function () { $('src').value = ''; cur = null; $('outHan').textContent = ''; $('outTL').textContent = ''; $('memo').innerHTML = ''; $('words').innerHTML = ''; $('itHint').hidden = true; $('exCard').hidden = true; $('src').focus(); };
+  // v37 反向翻譯：台語漢字框直接輸入台文 → 臺羅、逐詞即時更新；揤「反向翻譯華語」（或 Enter）才寫入華語框
+  var revTimer = 0, composing = false;
+  function revLive() {
+    clearTimeout(revTimer);
+    var text = $('outHan').innerText.replace(/ /g, ' ').trim();
+    if (!text) { cur = null; $('outTL').textContent = ''; $('memo').innerHTML = ''; $('words').innerHTML = ''; $('itHint').hidden = true; $('exCard').hidden = true; return false; }
+    if (!freqAsked) { freqAsked = true; loadJS('freq.js', function () { FREQ = window.TAIGI_FREQ; window.TAIGI_FREQ = null; }); }
+    cur = TaigiMT.reverse(text); cur.rev = true;
+    cur.tokens.forEach(function (t) { t.orig = t.tg; });
+    useMemory = !!cur.memory;
+    hanLock = true; try { render(); } finally { hanLock = false; }
+    return true;
+  }
+  function revRun() {
+    if (!revLive()) { toast('請先佇台語漢字框輸入台文'); $('outHan').focus(); return; }
+    $('src').value = cur.zh; toast('已經反向翻譯做華語');
+  }
+  $('rev').onclick = revRun;
+  $('outHan').addEventListener('compositionstart', function () { composing = true; });
+  $('outHan').addEventListener('compositionend', function () { composing = false; clearTimeout(revTimer); revTimer = setTimeout(revLive, 300); });
+  $('outHan').addEventListener('input', function () { if (composing) return; clearTimeout(revTimer); revTimer = setTimeout(revLive, 300); });
+  $('outHan').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); revRun(); } });
+  $('outHan').addEventListener('paste', function (e) {   // 貼上只留純文字
+    var t = (e.clipboardData || window.clipboardData).getData('text'); e.preventDefault();
+    if (!document.execCommand('insertText', false, t)) { var sel = window.getSelection(); if (sel.rangeCount) { var r = sel.getRangeAt(0); r.deleteContents(); r.insertNode(document.createTextNode(t)); r.collapse(false); } revLive(); }
+  });
   $('src').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); run(); } });
   // 教育部例句錄音（只連結教育部網站音檔，不轉存）
   var exAudio = new Audio(), exBtn = null;
@@ -373,7 +406,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
     exAudio.src = 'https://sutian.moe.edu.tw/media/senn/mp3/imtong/leku/' + b.dataset.a + '.mp3';
     exAudio.play().catch(function () { exStop(); });
   });
-  $('copyHan').onclick = function () { copy($('outHan').textContent, '已複製台語漢字'); };
+  $('copyHan').onclick = function () { copy($('outHan').innerText.trim(), '已複製台語漢字'); };
   $('copyTL').onclick = function () { copy($('outTL').textContent, '已複製台語羅馬字'); };
   // v23：整段先全部載入，到齊後無縫接播（每個音檔各用一個 <audio>，前一個快結束就起下一個）；標點處停頓
   // v25 語速：正常 1.2／快 1.45／很快 1.7（預設很快；記憶鍵改 tt-speed2，舊設定不沿用）

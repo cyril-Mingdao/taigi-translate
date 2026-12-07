@@ -354,6 +354,80 @@
     return out.slice(0, 6);
   }
 
+  // v37 反向翻譯：台語漢字 → 華語（＋臺羅）。由同一份詞庫倒查：台語講法 → 華語詞，
+  //   排序：該講法在華語詞的候選越前面、來源越可靠（核心表 c 最優先）、華台同形 越優先
+  var REV = null, SENTR = null, SENTN = -1;
+  var SRCR = { c: 0, p: 1, e: 1, b: 2, s: 3, w: 4, f: 5, g: 6, i: 7, x: 9 };
+  // 台語常用功能詞的華語（倒查詞庫會得到「著」之類不自然的對應）
+  var RFIX = { '咧': '在', '佇': '在', '矣': '了', '袂': '不會', '毋': '不', '欲': '要', '佮': '和', '共': '把', '予': '給', '嘛': '也', '閣': '又', '攏': '都', '猶': '還', '真': '很', '足': '很', '誠': '很', '遮': '這裡', '遐': '那裡', '按呢': '這樣', '無': '沒有', '毋是': '不是', '敢': '是否', '才': '才', '的': '的', '伊': '他', '𪜶': '他們', '恁': '你們', '阮': '我們', '咱': '我們', '啥物': '什麼', '啥': '什麼', '佗位': '哪裡', '袂使': '不可以', '會使': '可以', '愛': '要', '甲': '得', '仔': '', '講': '說', '阮兜': '我家', '咱兜': '我們家', '𨑨迌': '玩', '食': '吃', '徛': '站', '佇遮': '在這裡', '佇遐': '在那裡' };
+  function buildRev() {
+    REV = {};
+    Object.keys(D.m).forEach(function (zh) {
+      D.m[zh].forEach(function (c, j) {
+        var tg = c[0]; if (!tg || /[，。！？]/.test(zh)) return;
+        var sc = j * 3 + (SRCR[c[1]] === undefined ? 5 : SRCR[c[1]]) + (zh === tg ? -2 : 0) + Math.abs(chars(zh).length - chars(tg).length) * 0.5;
+        (REV[tg] = REV[tg] || []).push([zh, sc]);
+      });
+    });
+    Object.keys(REV).forEach(function (k) {
+      var seen = {};
+      REV[k] = REV[k].sort(function (a, b) { return a[1] - b[1]; }).filter(function (x) { return seen[x[0]] ? false : (seen[x[0]] = 1); }).slice(0, 6);
+    });
+  }
+  function sentR() {
+    if (SENTN !== D.s.length) { SENTR = new Map(); D.s.forEach(function (r) { var k = norm(r[1]); if (k && !SENTR.has(k)) SENTR.set(k, r); }); SENTN = D.s.length; }
+    return SENTR;
+  }
+  function rzh(tg) {
+    if (Object.prototype.hasOwnProperty.call(RFIX, tg)) return RFIX[tg];
+    return REV[tg] ? REV[tg][0][0] : tg;
+  }
+  function rsegment(run) {
+    var a = chars(run), n = a.length, best = [0], back = [];
+    for (var i = 1; i <= n; i++) best[i] = -1e9;
+    for (var i = 0; i < n; i++) {
+      if (best[i] <= -1e9) continue;
+      for (var L = Math.min(MAXK, n - i); L >= 1; L--) {
+        var k = a.slice(i, i + L).join(''), b = null;
+        if (REV[k] || RFIX[k] !== undefined) b = 0.5; else if (D.t[k]) b = 0.3; else if (L === 1) b = 0;
+        if (b === null) continue;
+        var sc = best[i] + L * L + b;
+        if (sc > best[i + L]) { best[i + L] = sc; back[i + L] = [i, k]; }
+      }
+    }
+    var out = [], p = n;
+    while (p > 0) { var x = back[p]; out.unshift(x[1]); p = x[0]; }
+    return out;
+  }
+  function reverse(text) {
+    text = (text || '').trim();
+    if (!text) return { tokens: [], han: '', tl: '', zh: '', memory: null };
+    if (!REV) buildRev();
+    var mem = sentR().get(norm(text)) || null, tokens = [], runs = [], buf = '';
+    chars(text).forEach(function (ch) {
+      if (isHan(ch)) buf += ch;
+      else { if (buf) { runs.push([buf, 1]); buf = ''; } runs.push([ch, 0]); }
+    });
+    if (buf) runs.push([buf, 1]);
+    runs.forEach(function (r, ri) {
+      if (!r[1]) { tokens.push({ zh: r[0], tg: r[0], raw: true, alts: [] }); return; }
+      var after = runs.slice(ri + 1).map(function (x) { return x[0]; }).join('');
+      var isQ = /^\s*[？?]/.test(after);
+      var ws = rsegment(r[0]);
+      ws.forEach(function (w, wi) {
+        var last = wi === ws.length - 1, zh = rzh(w), q = false;
+        if (last && wi > 0 && isQ && /^(無|袂|未)$/.test(w)) { zh = w === '未' ? '了嗎' : '嗎'; q = true; }  // 食飽未？→吃飽了嗎？
+        else if (last && wi > 0 && w === '矣') zh = '了';
+        else if (last && wi > 0 && w === '無' && !isQ) zh = '沒有';
+        var alts = candidates(zh).filter(function (c) { return c.tg !== w; });
+        tokens.push({ zh: zh, tg: w, src: REV[w] || RFIX[w] !== undefined ? 'c' : D.t[w] ? 'w' : 'x', q: q, rev: true, alts: [{ tg: w, src: 'u' }].concat(alts) });
+      });
+    });
+    var res = finish(tokens, mem);
+    res.zh = mem ? mem[0] : tokens.map(function (t) { return t.zh; }).join('');
+    return res;
+  }
+
   root.TaigiMT = { init: init, addSentences: addSentences, addItaigi: addItaigi, itaigiHints: itaigiHints, translate: translate, finish: finish, romanize: function (h) { return joinTL(romanize(h)); },
-    toNumeric: toNumeric, examples: examples, candidates: candidates, lanGuan: lanGuan };
+    toNumeric: toNumeric, examples: examples, candidates: candidates, lanGuan: lanGuan, reverse: reverse };
 })(typeof window !== 'undefined' ? window : globalThis);
