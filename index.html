@@ -55,6 +55,19 @@ button:active{transform:translateY(1px)}
 .out[contenteditable]{cursor:text;background:var(--white);border:2px solid #888}
 .out[contenteditable]:focus{outline:none;border-color:var(--black);box-shadow:0 0 0 4px var(--yellow)}
 button.rev{background:var(--yellow);color:var(--black);border-color:var(--black);font-weight:700;white-space:nowrap}
+/* v39：台語漢字、羅馬字兩列按鈕固定單行，窄螢幕由 fitRows() 依寬度縮字級 */
+.grid2>*{min-width:0}
+.row.one{flex-wrap:nowrap;font-size:16px;gap:.5em;min-width:0;max-width:100%}
+.row.one>*{flex:0 0 auto}
+.row.one button{font-size:1em;padding:.5em 1em;white-space:nowrap}
+.row.one .toggle button{font-size:.875em;padding:.43em .75em}
+.row.one .it-dl{width:2.9em;height:2.65em}
+.row.one .it-dl svg{width:1.4em;height:1.4em}
+.row.one.tight{gap:.3em}
+.row.one.tight button{padding:.5em .55em}
+.row.one.tight .toggle button{padding:.43em .45em}
+.row.one.tight .ic{display:none}
+.row.one.tight .it-dl{width:2.3em}
 
 .note{font-size:13px;color:var(--muted);margin-top:6px}
 .badge{display:inline-block;background:var(--black);color:var(--yellow);border-radius:6px;padding:0 8px;font-size:13px;margin-left:4px}
@@ -162,9 +175,9 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
     <section class="card">
       <h2><span class="tag">2</span>台語漢字 <span id="memo"></span></h2>
       <div class="out" id="outHan" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="台語漢字（會使直接輸入台文）" data-ph="翻譯結果會出現佇遮；嘛會使直接輸入台文"></div>
-      <div class="row">
+      <div class="row one">
         <button class="rev" id="rev" title="用台語漢字反向翻譯做華語，臺羅仝時更新（快速鍵 Enter）">⇅ 反向翻譯華語</button>
-        <button class="dark" id="copyHan">📋 複製台語漢字</button>
+        <button class="dark" id="copyHan"><span class="ic">📋 </span>複製台語漢字</button>
         <button type="button" class="it-play" id="itPlay" title="用意傳科技「媠聲」合成整句語音，在本頁播放">🔊 聽語音</button>
         <a class="it-dl" id="itDl" href="#" rel="noopener" title="下載語音 MP3（意傳）" aria-label="下載語音 MP3（意傳）"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </div>
@@ -173,8 +186,8 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
     <section class="card">
       <h2><span class="tag">3</span>台語羅馬字</h2>
       <div class="out tl" id="outTL" data-ph="臺羅拼音會出現佇遮"></div>
-      <div class="row">
-        <button class="dark" id="copyTL">📋 複製羅馬字</button>
+      <div class="row one">
+        <button class="dark" id="copyTL"><span class="ic">📋 </span>複製羅馬字</button>
         <button id="play">▶ 聽發音</button>
         <span class="toggle" id="speed" title="發音速度"><button data-r="1.2">正常</button><button data-r="1.45">快</button><button data-r="1.7" class="on">很快</button></span>
         <span class="toggle" id="tmode"><button class="on" data-m="mark">調符</button><button data-m="num">數字調</button></span>
@@ -538,6 +551,17 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
       try { rec.start(); ui(true); if (sp.on) spStop(); itStop(); exAudio.pause(); exStop(); } catch (e) { ui(false); toast('語音輸入開袂起來'); }
     };
   })();
+  // v39：兩列按鈕單行，放袂落就縮字級（最細 9px）
+  function fitRows() {
+    Array.prototype.forEach.call(document.querySelectorAll('.row.one'), function (r) {
+      var fs = 16; r.style.fontSize = fs + 'px'; r.classList.remove('tight');
+      if (r.scrollWidth > r.clientWidth + 1) r.classList.add('tight');   // 窄螢幕先縮內距、藏 📋 圖示
+      while (r.scrollWidth > r.clientWidth + 1 && fs > 9) { fs -= 0.5; r.style.fontSize = fs + 'px'; }
+    });
+  }
+  fitRows(); window.addEventListener('resize', fitRows);
+  if (window.MutationObserver) Array.prototype.forEach.call(document.querySelectorAll('.row.one'), function (r) { new MutationObserver(fitRows).observe(r, { childList: true, subtree: true, characterData: true }); });  // 鈕文字變（■ 停止、⏳ 載入）也重算
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitRows);
   $('tmode').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
     mode = b.dataset.m;
