@@ -127,7 +127,8 @@ footer a{color:var(--yellow)}
 </style>
 <!-- v26 全頁漢字用豆腐烏 Tauhu Oo（fonts/tauhu.css 分包，只下載畫面用到的字；已安裝者用本機字型）。臺羅字型：手機內建字型缺組合調符（a̍、n̂、o͘），改載 Charis SIL 只含臺羅用字的子集 -->
 <link rel="stylesheet" href="fonts/tauhu.css">
-<link rel="preload" href="dict.js" as="script">
+<!-- v40：詞庫最優先下載；開頁字型只剩介面小包（約 76 KB），例句／iTaigi／發音程式等頁面載完才背景下載，不跟詞庫搶頻寬 -->
+<link rel="preload" href="dict.js" as="script" fetchpriority="high">
 <link rel="preload" href="taigi-mt.js" as="script">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Charis+SIL:wght@400;700&amp;display=swap&amp;text=%20%21%27%28%29%2C-./0123456789%3A%3B%3FABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz%C3%80%C3%81%C3%82%C3%8A%C3%8C%C3%8D%C3%8E%C3%92%C3%93%C3%94%C3%9A%C3%9B%C3%A0%C3%A1%C3%A2%C3%A8%C3%A9%C3%AA%C3%AC%C3%AD%C3%AE%C3%B2%C3%B3%C3%B4%C3%B9%C3%BA%C3%BB%C4%80%C4%81%C4%92%C4%93%C4%9B%C4%AA%C4%AB%C5%84%C5%88%C5%8C%C5%8D%C5%91%C5%AA%C5%AB%C5%B1%C7%8E%C7%90%C7%92%C7%94%C7%B8%C7%B9%CC%80%CC%81%CC%82%CC%84%CC%8B%CC%8C%CC%8D%CD%98%E1%B8%BF%E2%80%93%E2%80%95%E2%80%98%E2%80%99%E2%80%9C%E2%80%9D%E2%80%A6%E2%94%80" media="print" onload="this.media='all'">
@@ -230,7 +231,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
 </footer>
 <div id="toast"></div>
 
-<script src="dict.js"></script>
+<script src="dict.js" fetchpriority="high"></script>
 <script src="taigi-mt.js"></script>
 <script>
 /*! 台語翻譯系統 介面 — © 2026 詹宗龍（臺中明道中學）保留一切權利。 */
@@ -243,6 +244,9 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
   TaigiMT.init(window.TAIGI_DICT); window.TAIGI_DICT = null;
   $('go').disabled = false; $('go').textContent = '翻譯 ▶';
   function loadJS(src, cb) { var e = document.createElement('script'); e.src = src; e.async = true; if (cb) e.onload = cb; document.body.appendChild(e); }
+  // v40：背景檔（發音程式、例句、iTaigi）等頁面載完再下載，詞庫與介面字型先到
+  function later(fn) { if (document.readyState === 'complete') setTimeout(fn, 0); else window.addEventListener('load', function () { setTimeout(fn, 0); }); }
+  later(function () {
   // v15：發音程式（snd-plus）詞庫好了才載
   loadJS('https://cyril-mingdao.github.io/taigi-class-games/assets/snd-plus.js');
   // v7：教育部例句（約 1.7 萬句）另檔背景載入，畫面先能用；載好後補整句記憶與相關例句
@@ -258,6 +262,7 @@ header .tbtns button:hover,header .tbtns button:focus-visible{background:rgba(25
     si.onload = function () { TaigiMT.addItaigi(window.TAIGI_IT); window.TAIGI_IT = null; if (cur && $('src').value.trim()) run(); };
     document.body.appendChild(si);
   })();
+  });
 
   SAMPLES.forEach(function (s) {
     var b = document.createElement('button'); b.className = 'ex'; b.textContent = s;
